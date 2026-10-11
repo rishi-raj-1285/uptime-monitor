@@ -3,6 +3,8 @@ import connectDB from "../config/database.js";
 import {Monitor} from "../models/Monitor.js";
 import {Check} from "../models/Check.js";
 import {Incident} from "../models/Incident.js";
+import { User } from "../models/User.js";
+import {sendOutageNotification, sendRecoveryNotification} from "../services/notificationService.js";
 
 dotenv.config({
     path:'./.env'
@@ -121,7 +123,11 @@ const startMonitorWorker = async()=>{
                         })
 
                         await incident.save();
+                        const user = await User.findById(monitor.userId);
                         console.log("Incident created successfully");
+                        if(user && user.email){
+                            await sendOutageNotification(user.email,monitor.name,monitor.url,monitor.status,incidentStartedAt,failureReason);
+                        }
                     }
 
                     if (monitor.consecutiveSuccesses === 2 && monitor.status === "UP" && previousStatus === "DOWN") {
@@ -139,12 +145,16 @@ const startMonitorWorker = async()=>{
                             openIncident.duration = (openIncident.recoveredAt - openIncident.incidentStartedAt) / 1000; // Duration in seconds
                             openIncident.status = "RECOVERED";
                             await openIncident.save();
+                            const user = await User.findById(monitor.userId);
                             console.log("Incident recovered successfully");
+                            if(user && user.email){
+                                await sendRecoveryNotification(user.email,monitor.name,monitor.url,monitor.status,openIncident.recoveredAt,openIncident.duration);
+                            }
                         }
                     }
 
                 } catch(error){
-                    console.log("Error while saving check:", error);
+                    console.log("unexpected processing/database error:", error);
                 }
             }
         }, 5000);
