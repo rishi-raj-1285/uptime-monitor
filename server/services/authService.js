@@ -1,0 +1,28 @@
+import { User } from "../models/User.js";
+import bcrypt from 'bcrypt';
+
+async function hashPassword(plaintextPassword) {
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(plaintextPassword, saltRounds);
+    return hashedPassword;
+}
+
+const signUp = async ({ name, email, password }) =>{
+    if(!name || !email || !password){
+        throw new Error("All fields are important");
+    }
+    const existing = await User.findOne({ email: email.toLowerCase() });
+    if(existing){
+        throw new Error("User already exists");
+    }
+    const hashedPassword = await hashPassword(password);
+    const user = await User.create({
+                name,
+                email:email.toLowerCase(),
+                password: hashedPassword
+    });
+    return { message: "User registered successfully", user: { id: user._id, email: user.email, name: user.name } };
+    
+}
+
+export { signUp };
