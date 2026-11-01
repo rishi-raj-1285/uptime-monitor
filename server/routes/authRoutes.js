@@ -8,16 +8,18 @@ router.post("/signup", async (req, res) => {
         const result = await signUp(req.body);
         res.status(201).json(result);
     } catch (error) {
-        if (error.message === "All fields are important") {
-            res.status(400).json({ message: error.message });
-        } else if (error.message === "User already exists") {
-            res.status(409).json({ message: error.message });
-        } else {
+        const statusCode = error.statusCode ?? 500;
+
+        if (statusCode === 500) {
             console.error("Signup failed:", error);
-            res.status(500).json({
+            return res.status(500).json({
                 message: "Internal server error"
             });
         }
+
+        return res.status(statusCode).json({
+            message: error.message
+        });
     }
 });
 

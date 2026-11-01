@@ -9,11 +9,15 @@ async function hashPassword(plaintextPassword) {
 
 const signUp = async ({ name, email, password }) =>{
     if(!name || !email || !password){
-        throw new Error("All fields are important");
+        const error = new Error("All fields are important");
+        error.statusCode = 400;
+        throw error;
     }
     const existing = await User.findOne({ email: email.toLowerCase() });
     if(existing){
-        throw new Error("User already exists");
+        const error = new Error("User already exists");
+        error.statusCode = 409;
+        throw error;
     }
     const hashedPassword = await hashPassword(password);
     const user = await User.create({
