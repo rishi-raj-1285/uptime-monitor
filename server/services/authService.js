@@ -40,4 +40,25 @@ const signUp = async ({ name, email, password }) =>{
     
 }
 
-export { signUp };
+const login = async ({ email, password }) =>{
+    if(!email || !password){
+        const error = new Error("All fields are important");
+        error.statusCode = 400;
+        throw error;
+    }
+    const existing = await User.findOne({ email: email.toLowerCase() });
+    let isMatch;
+    if(existing){
+        isMatch = await bcrypt.compare(password, existing.password);
+    }
+    if(!existing || !isMatch){
+        const error = new Error("Invalid credentials");
+        error.statusCode = 401;
+        throw error;
+    }
+    let message = "Login successful";
+    let user = { id: existing._id, email: existing.email, name: existing.name };
+    return { message, user };
+}
+
+export { signUp, login };
