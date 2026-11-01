@@ -20,11 +20,22 @@ const signUp = async ({ name, email, password }) =>{
         throw error;
     }
     const hashedPassword = await hashPassword(password);
-    const user = await User.create({
-                name,
-                email:email.toLowerCase(),
-                password: hashedPassword
-    });
+    let user;
+    try{
+        user = await User.create({
+            name,
+            email: email.toLowerCase(),
+            password: hashedPassword
+        });
+    }catch (error) {
+        if (error.code === 11000) {
+            const duplicateError = new Error("User already exists");
+            duplicateError.statusCode = 409;
+            throw duplicateError;
+        } else {
+            throw error;
+        }
+    }
     return { message: "User registered successfully", user: { id: user._id, email: user.email, name: user.name } };
     
 }
