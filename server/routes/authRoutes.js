@@ -1,7 +1,14 @@
 import { Router } from "express";
 import { signUp, login } from "../services/authService.js";
+import authMiddleware from "../middleware/authMiddleware.js";
 
 const router = Router();
+
+router.get("/me", authMiddleware, (req, res) =>{
+    res.status(200).json({
+        userId: req.user.id
+    });
+});
 
 router.post("/signup", async (req, res) => {
     try {

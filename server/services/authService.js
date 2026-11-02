@@ -1,5 +1,6 @@
 import { User } from "../models/User.js";
 import bcrypt from 'bcrypt';
+import jwt from "jsonwebtoken";
 
 async function hashPassword(plaintextPassword) {
     const saltRounds = 10;
@@ -56,9 +57,14 @@ const login = async ({ email, password }) =>{
         error.statusCode = 401;
         throw error;
     }
-    let message = "Login successful";
-    let user = { id: existing._id, email: existing.email, name: existing.name };
-    return { message, user };
+
+    const payload = { id: existing._id};
+    const secret = process.env.JWT_SECRET;
+    const expiration = { expiresIn: "1h" };
+    const token = jwt.sign(payload, secret, expiration);
+    const user = { id: existing._id, email: existing.email, name: existing.name };
+    const message = "Login successful";
+    return { message, user, token };
 }
 
 export { signUp, login };
