@@ -32,7 +32,7 @@ const monitorSchema = new Schema(
             required: true,
             trim: true,
             uppercase: true,
-            enum: ['UP', 'DOWN']
+            enum: ['PENDING','UP', 'DOWN']
         },
 
         nextCheckAt:{
