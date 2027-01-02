@@ -265,4 +265,206 @@ router.delete("/:id", authMiddleware, async (req, res) => {
     }
 });
 
+router.get("/:id/checks", authMiddleware, async (req, res) => {
+    try {
+
+        let page = 1;
+
+        if (req.query.page !== undefined) {
+            page = Number(req.query.page);
+        }
+
+        if (!Number.isInteger(page) || page < 1) {
+            return res.status(400).json({
+                error: "Page must be a positive integer"
+            });
+        }
+        const limit = 10;
+        const skip = (page - 1) * limit;
+        const monitor = await Monitor.findOne({
+            _id: req.params.id,
+            userId: req.user.id
+        });
+        if (!monitor) {
+            return res.status(404).json({
+                error: "Monitor not found"
+            });
+        }
+
+        const totalChecks = await Check.countDocuments({
+            monitorId: monitor._id
+        });
+
+        const totalPages = Math.ceil(totalChecks / limit);
+
+        const hasNextPage = page < totalPages;
+
+        const hasPreviousPage = page > 1;
+
+        const checks = await Check.find({
+            monitorId: monitor._id
+        }).sort({ requestSentAt: -1 }).skip(skip).limit(limit);
+
+        return res.status(200).json({
+            checks,
+            currentPage: page,
+            totalChecks,    
+            totalPages,
+            hasNextPage,
+            hasPreviousPage
+        });
+
+    } catch (error) {
+        console.error("Error fetching checks:", error);
+        if (error.name === "CastError") {
+            return res.status(400).json({
+                error: "Invalid monitor ID"
+            });
+        }
+        return res.status(500).json({
+            error: "Internal server error"
+        });
+    }
+});
+
+router.get("/:id/incidents", authMiddleware, async (req, res) => {
+    try {
+
+        let page = 1;
+
+        if (req.query.page !== undefined) {
+            page = Number(req.query.page);
+        }
+
+        if (!Number.isInteger(page) || page < 1) {
+            return res.status(400).json({
+                error: "Page must be a positive integer"
+            });
+        }
+        const limit = 10;
+        const skip = (page - 1) * limit;
+        const monitor = await Monitor.findOne({
+            _id: req.params.id,
+            userId: req.user.id
+        });
+        if (!monitor) {
+            return res.status(404).json({
+                error: "Monitor not found"
+            });
+        }
+
+        const totalIncidents = await Incident.countDocuments({
+            monitorId: monitor._id
+        });
+
+        const totalPages = Math.ceil(totalIncidents / limit);
+
+        const hasNextPage = page < totalPages;
+
+        const hasPreviousPage = page > 1;
+
+        const incidents = await Incident.find({
+            monitorId: monitor._id
+        }).sort({ incidentStartedAt: -1 }).skip(skip).limit(limit);
+
+        return res.status(200).json({
+            incidents,
+            currentPage: page,
+            totalIncidents,    
+            totalPages,
+            hasNextPage,
+            hasPreviousPage
+        });
+
+    } catch (error) {
+        console.error("Error fetching incidents:", error);
+        if (error.name === "CastError") {
+            return res.status(400).json({
+                error: "Invalid monitor ID"
+            });
+        }
+        return res.status(500).json({
+            error: "Internal server error"
+        });
+    }
+});
+
+router.get("/:id/stats", authMiddleware, async (req, res) => {
+    try {
+        const monitor = await Monitor.findOne({
+            _id: req.params.id,
+            userId: req.user.id
+        });
+        if (!monitor) {
+            return res.status(404).json({
+                error: "Monitor not found"
+            });
+        }
+        const checks = await Check.aggregate([
+            {
+                $match: {
+                    monitorId: monitor._id
+                }
+            },
+            {
+                $group: {
+                    _id: "$status",
+                    count: { $sum: 1 }
+                }
+            }
+        ]);
+
+        
+
+        const successfulChecks = checks.find(check => check._id === "UP")?.count || 0;
+        const failedChecks = checks.find(check => check._id === "DOWN")?.count || 0;
+        const totalChecks = successfulChecks + failedChecks;
+        const uptimePercentage = totalChecks > 0 ? (successfulChecks / totalChecks) * 100 : 0;
+
+        const responseTime = await Check.aggregate([
+            {
+                $match: {
+                    monitorId: monitor._id,
+                    status: "UP"
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    averageResponseTime: { $avg: "$responseTime" },
+                    fastestResponseTime: { $min: "$responseTime" },
+                    slowestResponseTime: { $max: "$responseTime" }
+                }
+            }
+
+        ]);
+
+        const averageResponseTime = responseTime[0]?.averageResponseTime ?? 0;
+        const fastestResponseTime = responseTime[0]?.fastestResponseTime ?? 0;
+        const slowestResponseTime = responseTime[0]?.slowestResponseTime ?? 0;
+
+        
+
+        return res.status(200).json({
+            totalChecks,
+            successfulChecks,
+            failedChecks,
+            uptimePercentage,
+            averageResponseTime,
+            fastestResponseTime,
+            slowestResponseTime
+        });
+    } catch (error) {
+        console.error("Error fetching monitor statistics:", error);
+        if (error.name === "CastError") {
+            return res.status(400).json({
+                error: "Invalid monitor ID"
+            });
+        }
+        return res.status(500).json({
+            error: "Internal server error"
+        });
+    }
+});
+
 export default router;
